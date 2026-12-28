@@ -14,6 +14,7 @@ import {
   SegmentKey,
   StatusKey,
 } from '@/lib/supabase';
+import WhatsAppHub from '@/components/WhatsAppHub';
 import {
   Users,
   UserPlus,
@@ -1032,49 +1033,11 @@ export default function CrmAppPage() {
 
         {/* CAMPAIGNS */}
         {tab === 'campaigns' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-              <h2 className="text-base font-black">تجهيز رسالة واتساب جماعية</h2>
-              <select value={campSeg} onChange={(e) => setCampSeg(e.target.value as any)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
-                <option value="all">جميع العملاء</option>
-                <option value="inactive">العملاء المتوقفين</option>
-                <option value="VIP">عملاء VIP</option>
-                <option value="old">العملاء القدامى</option>
-                <option value="new">العملاء الجدد</option>
-              </select>
-              <textarea rows={5} value={campMsg} onChange={(e) => setCampMsg(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs" />
-              <button
-                onClick={() => {
-                  const phones = customers.filter((c) => campSeg === 'all' || c.segment === campSeg).map((c) => c.phone).join('\n');
-                  navigator.clipboard?.writeText(phones);
-                  notify('تم نسخ أرقام الشريحة');
-                }}
-                className="w-full bg-slate-900 text-white text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5"
-              >
-                <Copy className="w-4 h-4" /> نسخ كل الأرقام
-              </button>
-            </div>
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-2.5 max-h-[500px] overflow-y-auto">
-              {customers
-                .filter((c) => campSeg === 'all' || c.segment === campSeg)
-                .map((c) => (
-                  <div key={c.id} className="flex items-center justify-between bg-slate-50 rounded-xl p-3">
-                    <div>
-                      <div className="text-sm font-bold">{c.name}</div>
-                      <div className="text-xs font-mono text-slate-500">{c.phone}</div>
-                    </div>
-                    <a
-                      href={`https://wa.me/${formatWaNumber(c.whatsapp || c.phone)}?text=${encodeURIComponent(campMsg.replace(/\{name\}/g, c.name))}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"
-                    >
-                      <Send className="w-3.5 h-3.5" /> إرسال
-                    </a>
-                  </div>
-                ))}
-            </div>
-          </div>
+          <WhatsAppHub
+            customers={customers}
+            currentUserName={currentUser.name}
+            notify={notify}
+          />
         )}
 
         {/* SETTINGS & USERS */}
