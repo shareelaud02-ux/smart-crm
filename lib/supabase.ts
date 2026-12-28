@@ -95,8 +95,11 @@ export function normalizePhone(phone: string): string {
 }
 
 export function formatWaNumber(phone: string): string {
-  const p = normalizePhone(phone);
-  if (p.startsWith('01') && p.length === 11) return '2' + p;
+  let p = normalizePhone(phone);
+  if (p.startsWith('00')) p = p.slice(2);
+  if (p.startsWith('01') && p.length === 11) return '2' + p; // مصر
+  if (p.startsWith('05') && p.length === 10) return '966' + p.slice(1); // السعودية
+  if (p.startsWith('5') && p.length === 9) return '966' + p; // السعودية بدون 0
   return p;
 }
 
