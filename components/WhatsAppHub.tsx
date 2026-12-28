@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { supabase, formatWaNumber, CrmCustomer, SegmentKey } from '@/lib/supabase';
+import { supabase, CrmCustomer, SegmentKey } from '@/lib/supabase';
 import {
   Send,
   MessageCircle,
@@ -14,6 +14,15 @@ import {
   Clock,
   Copy,
 } from 'lucide-react';
+
+function toWhatsAppPhone(raw: string): string {
+  let p = (raw || '').replace(/\D/g, '');
+  if (p.startsWith('00')) p = p.slice(2);
+  if (p.startsWith('01') && p.length === 11) return '2' + p; // مصر
+  if (p.startsWith('05') && p.length === 10) return '966' + p.slice(1); // السعودية
+  if (p.startsWith('5') && p.length === 9) return '966' + p; // السعودية بدون 0
+  return p;
+}
 
 interface WaMsg {
   id: string;
@@ -125,7 +134,7 @@ export default function WhatsAppHub({ customers, currentUserName, notify }: Prop
           recipients: targets.map((c) => ({
             customerId: c.id,
             name: c.name,
-            phone: c.whatsapp || c.phone,
+            phone: toWhatsAppPhone(c.whatsapp || c.phone),
           })),
           messageType: msgType,
           body,
@@ -156,8 +165,8 @@ export default function WhatsAppHub({ customers, currentUserName, notify }: Prop
   const conversations = useMemo(() => {
     const map = new Map<string, { phone: string; name: string; customerId: string | null; msgs: WaMsg[] }>();
     messages.forEach((m) => {
-      const p = formatWaNumber(m.phone);
-      const cust = customers.find((c) => c.id === m.customer_id || formatWaNumber(c.whatsapp || c.phone) === p);
+      const p = toWhatsAppPhone(m.phone);
+      const cust = customers.find((c) => c.id === m.customer_id || toWhatsAppPhone(c.whatsapp || c.phone) === p);
       if (!map.has(p)) {
         map.set(p, {
           phone: p,
@@ -352,7 +361,7 @@ export default function WhatsAppHub({ customers, currentUserName, notify }: Prop
             <button
               type="button"
               onClick={() => {
-                const phones = segCustomers.filter((c) => selectedIds.has(c.id)).map((c) => c.phone).join('\n');
+                const phones = segCustomers.filter((c) => selectedIds.has(c.id)).map((c) => toWhatsAppPhone(c.whatsapp || c.phone)).join('\n');
                 navigator.clipboard?.writeText(phones);
                 notify('تم نسخ الأرقام المحددة');
               }}
@@ -377,30 +386,34 @@ export default function WhatsAppHub({ customers, currentUserName, notify }: Prop
             </div>
 
             <div className="space-y-2 max-h-[480px] overflow-y-auto">
-              {segCustomers.map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-xl p-3">
-                  <label className="flex items-center gap-2.5 min-w-0 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(c.id)}
-                      onChange={() => toggleSelect(c.id)}
-                      className="rounded shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900 truncate">{c.name}</div>
-                      <div className="text-xs font-mono text-slate-500">{c.phone}</div>
-                    </div>
-                  </label>
-                  <a
-                    href={`https://wa.me/${formatWaNumber(c.whatsapp || c.phone)}?text=${encodeURIComponent(body.replace(/\{name\}/g, c.name))}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1.5 rounded-lg shrink-0 flex items-center gap-1"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" /> يدوي
-                  </a>
-                </div>
-              ))}
+              {segCustomers.map((c) => {
+                const waNum = toWhatsAppPhone(c.whatsapp || c.phone);
+                const finalMsg = body.replace(/\{name\}/g, c.name) + (mediaUrl.trim() && (msgType === 'image' || msgType === 'video') ? `\n${mediaUrl.trim()}` : '');
+                return (
+                  <div key={c.id} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-xl p-3">
+                    <label className="flex items-center gap-2.5 min-w-0 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(c.id)}
+                        onChange={() => toggleSelect(c.id)}
+                        className="rounded shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 truncate">{c.name}</div>
+                        <div className="text-xs font-mono text-slate-500">{c.phone}</div>
+                      </div>
+                    </label>
+                    <a
+                      href={`https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(finalMsg)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1.5 rounded-lg shrink-0 flex items-center gap-1"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> يدوي
+                    </a>
+                  </div>
+                );
+              })}
               {!segCustomers.length && (
                 <div className="text-center py-12 text-slate-400 text-sm">لا يوجد عملاء في هذه الشريحة.</div>
               )}
@@ -489,7 +502,12 @@ export default function WhatsAppHub({ customers, currentUserName, notify }: Prop
                       <div className="text-sm font-black text-slate-900">{activeConv.name}</div>
                       <div className="text-[11px] font-mono text-slate-500">{activeConv.phone}</div>
                     </div>
-                    <a href={`https://wa.me/${activeConv.phone}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+                    <a
+                      href={`https://api.whatsapp.com/send?phone=${toWhatsAppPhone(activeConv.phone)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg"
+                    >
                       فتح في واتساب
                     </a>
                   </div>
